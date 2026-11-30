@@ -9,7 +9,7 @@
 # Workdir is set to $GOPATH/src/github.com/hyperledger/fabric
 # Data is stored under /var/hyperledger/production
 
-FROM golang:1.26
+FROM golang:1.26-bookworm
 LABEL maintainer "Baohua Yang <yeasy.github.com>"
 
 ENV DEBIAN_FRONTEND noninteractive
@@ -46,21 +46,23 @@ RUN mkdir -p /var/hyperledger/production \
 
 # Install development dependencies
 RUN apt-get update \
-        && apt-get install -y apt-utils python3-dev \
-        && apt-get install -y libsnappy-dev zlib1g-dev libbz2-dev libyaml-dev libltdl-dev libtool \
-        && apt-get install -y python3-pip \
-        && apt-get install -y vim tree jq unzip \
-        && pip3 install behave nose docker-compose \
-        && pip3 install pyinotify \
-        && rm -rf /var/cache/apt
+        && apt-get install -y apt-utils python3-dev python3-pip \
+            libsnappy-dev zlib1g-dev libbz2-dev libyaml-dev libltdl-dev libtool \
+            vim tree jq unzip python3-behave python3-nose python3-pyinotify docker-compose \
+        && rm -rf /var/lib/apt/lists/*
 
-# Install gotools
-RUN go install github.com/golang/protobuf/protoc-gen-go@latest \
-        && go install github.com/maxbrunsfeld/counterfeiter/v6@latest \
-        && go install github.com/axw/gocov/gocov@latest \
-        && go install github.com/axw/gocov/gocov@latest \
-        && go install golang.org/x/tools/cmd/goimports@latest \
-        && go install github.com/onsi/ginkgo/ginkgo@latest
+# Build the development tools together so gocov uses a Go 1.26-compatible x/tools.
+RUN mkdir /tmp/fabric-tools && cd /tmp/fabric-tools \
+        && go mod init fabric-tools \
+        && go get github.com/golang/protobuf/protoc-gen-go@v1.5.4 \
+            github.com/maxbrunsfeld/counterfeiter/v6@v6.14.0 \
+            github.com/axw/gocov/gocov@v1.2.1 \
+            golang.org/x/tools/cmd/goimports@v0.50.0 \
+            github.com/onsi/ginkgo/ginkgo@v1.16.5 \
+        && go install github.com/golang/protobuf/protoc-gen-go \
+            github.com/maxbrunsfeld/counterfeiter/v6 github.com/axw/gocov/gocov \
+            golang.org/x/tools/cmd/goimports github.com/onsi/ginkgo/ginkgo \
+        && rm -rf /tmp/fabric-tools
 
 # Clone the Hyperledger Fabric code and cp sample config files
 RUN cd $GOPATH/src/github.com/hyperledger \
